@@ -1,0 +1,159 @@
+index.html 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GrindBot</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101510;color:#f2f5f2;font-family:Arial,sans-serif;padding:22px}
+h1{color:#65ed83;margin-bottom:5px}
+.sub{color:#9aa69c}
+.panel{background:#1b241d;border:1px solid #344638;border-radius:15px;padding:17px;margin:18px 0}
+button,select,input{font-size:16px;border-radius:9px;padding:12px;border:0}
+button{background:#65ed83;color:#102014;font-weight:bold;margin:5px 3px}
+button.stop{background:#ff6868;color:#210909}
+button.secondary{background:#344638;color:white}
+input,select{background:#101510;color:white;border:1px solid #526454}
+.action{display:flex;gap:8px;margin:10px 0;align-items:center;flex-wrap:wrap}
+.action select{flex:1;min-width:130px}
+.action input{width:95px}
+.status{color:#65ed83;font-weight:bold}
+small{color:#aeb9b0}
+</style>
+</head>
+<body>
+
+<h1>⚡ GrindBot</h1>
+<div class="sub">Your personal macro sequence builder</div>
+
+<div class="panel">
+<h2>Macro Controller</h2>
+<p>Status: <span class="status" id="status">Stopped</span></p>
+<button onclick="startMacro()">▶ Start</button>
+<button class="stop" onclick="stopMacro()">■ Stop</button>
+<p><label><input type="checkbox" id="repeat" checked> Repeat sequence</label></p>
+</div>
+
+<div class="panel">
+<h2>Sequence Editor</h2>
+<div id="actions"></div>
+<button onclick="addAction()">＋ Add action</button>
+<button class="secondary" onclick="saveMacro()">Save sequence</button>
+<button class="secondary" onclick="loadMacro()">Load sequence</button>
+</div>
+
+<div class="panel">
+<h2>Game Event Detection</h2>
+<p><label><input type="checkbox"> Detect respawn</label></p>
+<p><label><input type="checkbox"> Detect reward notification</label></p>
+<p><label><input type="checkbox"> Detect egg prompt</label></p>
+<small>Event detection is a placeholder and is not active yet.</small>
+</div>
+
+<div class="panel">
+<h2>How it works</h2>
+<p>Build a sequence using actions and durations. GrindBot can time and repeat the sequence while this page remains open.</p>
+<small>This first version does not send touches to Roblox or detect events on the game screen. iOS does not let an ordinary webpage control another app directly.</small>
+</div>
+
+<script>
+let sequence=[
+ {action:"jump",duration:500},
+ {action:"moveForward",duration:1500},
+ {action:"wait",duration:500}
+];
+let running=false;
+let timer=null;
+let index=0;
+
+function render(){
+ const area=document.getElementById("actions");
+ area.innerHTML="";
+ sequence.forEach((item,i)=>{
+  const row=document.createElement("div");
+  row.className="action";
+  const select=document.createElement("select");
+  [
+   ["jump","Jump"],
+   ["moveForward","Move forward"],
+   ["moveBackward","Move backward"],
+   ["moveLeft","Move left"],
+   ["moveRight","Move right"],
+   ["tap","Tap"],
+   ["wait","Wait"]
+  ].forEach(([value,label])=>{
+   const option=document.createElement("option");
+   option.value=value;
+   option.textContent=label;
+   select.appendChild(option);
+  });
+  select.value=item.action;
+  select.onchange=()=>sequence[i].action=select.value;
+
+  const input=document.createElement("input");
+  input.type="number";
+  input.min="100";
+  input.max="30000";
+  input.value=item.duration;
+  input.onchange=()=>sequence[i].duration=Math.max(100,Number(input.value)||100);
+
+  const remove=document.createElement("button");
+  remove.className="stop";
+  remove.textContent="×";
+  remove.onclick=()=>{sequence.splice(i,1);render()};
+
+  row.append(select,input,remove);
+  area.appendChild(row);
+ });
+}
+
+function addAction(){
+ sequence.push({action:"wait",duration:1000});
+ render();
+}
+
+function saveMacro(){
+ localStorage.setItem("grindbotSequence",JSON.stringify(sequence));
+ alert("Sequence saved on this device!");
+}
+
+function loadMacro(){
+ const saved=localStorage.getItem("grindbotSequence");
+ if(!saved){alert("No saved sequence found.");return}
+ sequence=JSON.parse(saved);
+ render();
+}
+
+function startMacro(){
+ if(running)return;
+ if(sequence.length===0){alert("Add an action first.");return}
+ running=true;
+ index=0;
+ document.getElementById("status").textContent="Running";
+ playNext();
+}
+
+function playNext(){
+ if(!running)return;
+ if(index>=sequence.length){
+  if(document.getElementById("repeat").checked)index=0;
+  else{stopMacro();return}
+ }
+ const item=sequence[index];
+ document.getElementById("status").textContent=
+ "Timing: "+item.action;
+ index++;
+ timer=setTimeout(playNext,item.duration);
+}
+
+function stopMacro(){
+ running=false;
+ clearTimeout(timer);
+ document.getElementById("status").textContent="Stopped";
+}
+
+render();
+</script>
+</body>
+</html>
